@@ -1,0 +1,21 @@
+# dependencies
+node_modules/
+
+# Next.js build output
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# local Python environment for document export
+.venv-docs/
+
+# runtime demo database (regenerate with `npm run seed`)
+data/los.json
+data/*.tmp
+
+# OS / editor
+.DS_Store
+*.swp
+.idea/
+.vscode/

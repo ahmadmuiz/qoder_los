@@ -1,0 +1,87 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-[#f4f6f9] text-slate-800;
+  }
+  ::selection {
+    @apply bg-navy-200;
+  }
+}
+
+@layer components {
+  .card {
+    @apply bg-white rounded-xl border border-slate-200/80 shadow-card;
+  }
+  .card-pad {
+    @apply p-5;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-medium transition
+      focus:outline-none focus-visible:ring-2 focus-visible:ring-navy-400 disabled:opacity-50 disabled:pointer-events-none;
+  }
+  .btn-primary {
+    @apply btn bg-navy-800 text-white hover:bg-navy-700;
+  }
+  .btn-secondary {
+    @apply btn border border-slate-300 bg-white text-slate-700 hover:bg-slate-50;
+  }
+  .btn-danger {
+    @apply btn border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100;
+  }
+  .btn-ghost {
+    @apply btn text-navy-700 hover:bg-navy-50;
+  }
+  .btn-sm {
+    @apply px-2.5 py-1.5 text-xs;
+  }
+  .input {
+    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400
+      focus:border-navy-400 focus:outline-none focus:ring-2 focus:ring-navy-100;
+  }
+  .label {
+    @apply mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500;
+  }
+  .th {
+    @apply px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500;
+  }
+  .td {
+    @apply px-3 py-3 align-middle text-sm text-slate-700;
+  }
+  .table-row {
+    @apply border-t border-slate-100 hover:bg-slate-50/70;
+  }
+  .kbd {
+    @apply rounded border border-slate-300 bg-slate-50 px-1 py-0.5 font-mono text-[10px] text-slate-500;
+  }
+  .link {
+    @apply text-navy-700 underline decoration-navy-200 underline-offset-2 hover:decoration-navy-500;
+  }
+  .prose-doc h2 {
+    @apply mt-6 mb-2 text-lg font-semibold text-navy-900;
+  }
+  .prose-doc h3 {
+    @apply mt-4 mb-1 text-sm font-semibold text-navy-900;
+  }
+  .prose-doc p {
+    @apply mb-2 text-sm leading-relaxed text-slate-600;
+  }
+  .prose-doc li {
+    @apply mb-1 ml-5 list-disc text-sm text-slate-600;
+  }
+}
+
+.scroll-thin::-webkit-scrollbar {
+  height: 8px;
+  width: 8px;
+}
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 8px;
+}

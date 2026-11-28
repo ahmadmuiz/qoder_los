@@ -1,0 +1,1293 @@
+{
+  "version": 1,
+  "generatedAt": "2026-11-28",
+  "source": "scripts/build_knowledge_graph.mjs",
+  "nodes": [
+    {
+      "id": "d01",
+      "label": "01 · Arsitektur",
+      "type": "doc",
+      "description": "Runtime Next.js, Server Actions, store JSON, konvensi kode. Berkas: 01-arsitektur.md"
+    },
+    {
+      "id": "d02",
+      "label": "02 · Model data",
+      "type": "doc",
+      "description": "Entitas, relasi, status, dan invarian yang dijaga kode. Berkas: 02-model-data.md"
+    },
+    {
+      "id": "d03",
+      "label": "03 · Alur proses",
+      "type": "doc",
+      "description": "Pipeline hingga pencairan beserta fungsi dan prasyaratnya. Berkas: 03-alur-proses.md"
+    },
+    {
+      "id": "d04",
+      "label": "04 · Mesin persetujuan",
+      "type": "doc",
+      "description": "Matriks DoA, kuorum, siklus, delegasi, SLA. Berkas: 04-mesin-persetujuan.md"
+    },
+    {
+      "id": "d05",
+      "label": "05 · Integrasi LMS",
+      "type": "doc",
+      "description": "Outbox, idempotensi, acknowledgment, retry, kontrak API. Berkas: 05-integrasi-lms.md"
+    },
+    {
+      "id": "d06",
+      "label": "06 · Keamanan & audit",
+      "type": "doc",
+      "description": "Sesi, peran, cakupan data, jejak audit, pengerasan produksi. Berkas: 06-keamanan-audit.md"
+    },
+    {
+      "id": "d07",
+      "label": "07 · Log pengembangan",
+      "type": "doc",
+      "description": "Kronologi, keputusan desain, bug dan perbaikannya. Berkas: 07-devlog.md"
+    },
+    {
+      "id": "d08",
+      "label": "08 · Rencana uji",
+      "type": "doc",
+      "description": "34 skenario UAT, uji negatif, prosedur regresi. Berkas: 08-test-plan.md"
+    },
+    {
+      "id": "d09",
+      "label": "09 · Checklist review",
+      "type": "doc",
+      "description": "Hal wajib diperiksa sebelum merge dan celah yang diketahui. Berkas: 09-review-checklist.md"
+    },
+    {
+      "id": "d10",
+      "label": "10 · Glosarium",
+      "type": "doc",
+      "description": "Istilah bisnis dan teknis yang dipakai konsisten. Berkas: 10-glosarium.md"
+    },
+    {
+      "id": "r_admin",
+      "label": "ADMIN",
+      "type": "role",
+      "description": "Administrator"
+    },
+    {
+      "id": "r_analyst",
+      "label": "ANALYST",
+      "type": "role",
+      "description": "Analis kredit"
+    },
+    {
+      "id": "r_audit",
+      "label": "AUDITOR",
+      "type": "role",
+      "description": "Auditor internal"
+    },
+    {
+      "id": "r_comm",
+      "label": "COMMITTEE",
+      "type": "role",
+      "description": "Komite kredit"
+    },
+    {
+      "id": "r_comp",
+      "label": "COMPLIANCE",
+      "type": "role",
+      "description": "Kepatuhan"
+    },
+    {
+      "id": "r_head",
+      "label": "CREDIT_HEAD",
+      "type": "role",
+      "description": "Kepala kredit"
+    },
+    {
+      "id": "r_legal",
+      "label": "LEGAL",
+      "type": "role",
+      "description": "Legal"
+    },
+    {
+      "id": "r_ops",
+      "label": "OPS",
+      "type": "role",
+      "description": "Operasional kredit"
+    },
+    {
+      "id": "r_rm",
+      "label": "RM",
+      "type": "role",
+      "description": "Relationship Manager"
+    },
+    {
+      "id": "s_appr",
+      "label": "Persetujuan",
+      "type": "stage",
+      "description": "Matriks DoA dan kuorum"
+    },
+    {
+      "id": "s_disb",
+      "label": "Pencairan",
+      "type": "stage",
+      "description": "Maker–checker pencairan"
+    },
+    {
+      "id": "s_draft",
+      "label": "Draft & submit",
+      "type": "stage",
+      "description": "Penyusunan pengajuan dan prasyarat"
+    },
+    {
+      "id": "s_int",
+      "label": "Integrasi LMS",
+      "type": "stage",
+      "description": "Pengiriman, ACK, retry"
+    },
+    {
+      "id": "s_legal",
+      "label": "Legal & CP",
+      "type": "stage",
+      "description": "Pengikatan dan pemenuhan syarat"
+    },
+    {
+      "id": "s_limit",
+      "label": "Limit",
+      "type": "stage",
+      "description": "Pembukuan limit dan outbox"
+    },
+    {
+      "id": "s_pipe",
+      "label": "Pipeline",
+      "type": "stage",
+      "description": "Prospek dan kualifikasi"
+    },
+    {
+      "id": "s_review",
+      "label": "Review kredit",
+      "type": "stage",
+      "description": "Dokumen, rating, memo"
+    },
+    {
+      "id": "a_ack",
+      "label": "processOutbox",
+      "type": "action",
+      "description": "Kirim pesan dan catat acknowledgment LMS."
+    },
+    {
+      "id": "a_apprdis",
+      "label": "approveDisbursement",
+      "type": "action",
+      "description": "Setujui pencairan dan buat pesan outbox."
+    },
+    {
+      "id": "a_bind",
+      "label": "start/updateLegalBinding",
+      "type": "action",
+      "description": "Mulai dan perbarui pengikatan legal."
+    },
+    {
+      "id": "a_book",
+      "label": "bookLimit",
+      "type": "action",
+      "description": "Bukukan limit setelah perjanjian ditandatangani."
+    },
+    {
+      "id": "a_checkdis",
+      "label": "checkDisbursement",
+      "type": "action",
+      "description": "Verifikasi pencairan oleh OPS."
+    },
+    {
+      "id": "a_cond",
+      "label": "setCondition",
+      "type": "action",
+      "description": "Penuhi atau waive CP/covenant dengan bukti."
+    },
+    {
+      "id": "a_convert",
+      "label": "convertOpportunity",
+      "type": "action",
+      "description": "Konversi prospek WON (profil lengkap) menjadi pengajuan DRAFT."
+    },
+    {
+      "id": "a_decide",
+      "label": "decideStep",
+      "type": "action",
+      "description": "Tanda tangan, tolak, atau kembalikan tahap."
+    },
+    {
+      "id": "a_deleg",
+      "label": "create/revokeDelegation",
+      "type": "action",
+      "description": "Kelola delegasi kewenangan."
+    },
+    {
+      "id": "a_docs",
+      "label": "attach/reviewDocument",
+      "type": "action",
+      "description": "Unggah dan verifikasi dokumen."
+    },
+    {
+      "id": "a_profile",
+      "label": "updateProfile/addShareholder",
+      "type": "action",
+      "description": "Lengkapi profil SLIK dan pemegang saham (master nasabah)."
+    },
+    {
+      "id": "a_ready",
+      "label": "markReadyForApproval",
+      "type": "action",
+      "description": "Tandai siap persetujuan setelah rating dan memo."
+    },
+    {
+      "id": "a_reqdis",
+      "label": "requestDisbursement",
+      "type": "action",
+      "description": "Ajukan pencairan dalam plafon tersedia."
+    },
+    {
+      "id": "a_retry",
+      "label": "retryOutbox",
+      "type": "action",
+      "description": "Kembalikan pesan FAILED ke antrian."
+    },
+    {
+      "id": "a_send",
+      "label": "sendToApproval",
+      "type": "action",
+      "description": "Bentuk langkah dari matriks DoA dan mulai siklus."
+    },
+    {
+      "id": "a_submit",
+      "label": "submitApplication",
+      "type": "action",
+      "description": "Ajukan DRAFT setelah KYC dan dokumen intake lengkap."
+    },
+    {
+      "id": "e_app",
+      "label": "Application",
+      "type": "entity",
+      "description": "Pengajuan kredit dan statusnya."
+    },
+    {
+      "id": "e_audit",
+      "label": "AuditEntry",
+      "type": "entity",
+      "description": "Jejak peristiwa append-only."
+    },
+    {
+      "id": "e_borrower",
+      "label": "Borrower",
+      "type": "entity",
+      "description": "Nasabah/debitur, profil SLIK, dan segmennya."
+    },
+    {
+      "id": "e_cond",
+      "label": "ConditionItem",
+      "type": "entity",
+      "description": "CP dan covenant."
+    },
+    {
+      "id": "e_decision",
+      "label": "ApprovalDecision",
+      "type": "entity",
+      "description": "Tanda tangan, penolakan, pengembalian."
+    },
+    {
+      "id": "e_deleg",
+      "label": "Delegation",
+      "type": "entity",
+      "description": "Pelimpahan kewenangan."
+    },
+    {
+      "id": "e_disb",
+      "label": "Disbursement",
+      "type": "entity",
+      "description": "Permintaan pencairan maker–checker."
+    },
+    {
+      "id": "e_doa",
+      "label": "DoaRule",
+      "type": "entity",
+      "description": "Matriks kewenangan berbasis data."
+    },
+    {
+      "id": "e_doc",
+      "label": "DocumentItem",
+      "type": "entity",
+      "description": "Checklist dokumen dan status verifikasi."
+    },
+    {
+      "id": "e_facility",
+      "label": "Facility",
+      "type": "entity",
+      "description": "Fasilitas per transaksi, termasuk sub-limit."
+    },
+    {
+      "id": "e_legal",
+      "label": "LegalBinding",
+      "type": "entity",
+      "description": "Perjanjian kredit dan akta."
+    },
+    {
+      "id": "e_limit",
+      "label": "LimitRecord",
+      "type": "entity",
+      "description": "Plafon aktif dan utilisasi."
+    },
+    {
+      "id": "e_notif",
+      "label": "Notification",
+      "type": "entity",
+      "description": "Pesan tugas, SLA, dan sistem."
+    },
+    {
+      "id": "e_opp",
+      "label": "Opportunity",
+      "type": "entity",
+      "description": "Prospek pipeline."
+    },
+    {
+      "id": "e_outbox",
+      "label": "OutboxMessage",
+      "type": "entity",
+      "description": "Pesan integrasi idempotent."
+    },
+    {
+      "id": "e_shareholder",
+      "label": "Shareholder",
+      "type": "entity",
+      "description": "Pemegang saham dan UBO pada master nasabah."
+    },
+    {
+      "id": "e_step",
+      "label": "ApprovalStep",
+      "type": "entity",
+      "description": "Langkah persetujuan per siklus."
+    },
+    {
+      "id": "e_user",
+      "label": "User",
+      "type": "entity",
+      "description": "Akun, peran, dan unit."
+    },
+    {
+      "id": "sys_lms",
+      "label": "LMS",
+      "type": "system",
+      "description": "Loan Management System (simulasi gateway)."
+    }
+  ],
+  "edges": [
+    {
+      "from": "d01",
+      "to": "e_app",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d01",
+      "to": "e_user",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d01",
+      "to": "e_audit",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d02",
+      "to": "e_opp",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d02",
+      "to": "e_borrower",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d02",
+      "to": "e_shareholder",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d02",
+      "to": "e_facility",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d02",
+      "to": "e_app",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d02",
+      "to": "e_doc",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d02",
+      "to": "e_step",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d02",
+      "to": "e_cond",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d02",
+      "to": "e_legal",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d02",
+      "to": "e_limit",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d02",
+      "to": "e_disb",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d02",
+      "to": "e_outbox",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d02",
+      "to": "e_deleg",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d03",
+      "to": "s_pipe",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d03",
+      "to": "s_draft",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d03",
+      "to": "s_review",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d03",
+      "to": "s_appr",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d03",
+      "to": "s_legal",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d03",
+      "to": "s_limit",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d03",
+      "to": "s_disb",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d03",
+      "to": "s_int",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d04",
+      "to": "e_doa",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d04",
+      "to": "e_step",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d04",
+      "to": "e_decision",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d04",
+      "to": "e_deleg",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d05",
+      "to": "e_outbox",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d05",
+      "to": "e_limit",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d05",
+      "to": "e_disb",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d06",
+      "to": "e_user",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d06",
+      "to": "e_audit",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d06",
+      "to": "e_deleg",
+      "label": "menjelaskan",
+      "kind": "doc"
+    },
+    {
+      "from": "d07",
+      "to": "d01",
+      "label": "merujuk",
+      "kind": "doc"
+    },
+    {
+      "from": "d07",
+      "to": "d02",
+      "label": "merujuk",
+      "kind": "doc"
+    },
+    {
+      "from": "d07",
+      "to": "d03",
+      "label": "merujuk",
+      "kind": "doc"
+    },
+    {
+      "from": "d07",
+      "to": "d04",
+      "label": "merujuk",
+      "kind": "doc"
+    },
+    {
+      "from": "d07",
+      "to": "d05",
+      "label": "merujuk",
+      "kind": "doc"
+    },
+    {
+      "from": "d07",
+      "to": "d06",
+      "label": "merujuk",
+      "kind": "doc"
+    },
+    {
+      "from": "d08",
+      "to": "e_app",
+      "label": "menguji",
+      "kind": "doc"
+    },
+    {
+      "from": "d08",
+      "to": "e_borrower",
+      "label": "menguji",
+      "kind": "doc"
+    },
+    {
+      "from": "d08",
+      "to": "e_facility",
+      "label": "menguji",
+      "kind": "doc"
+    },
+    {
+      "from": "d08",
+      "to": "e_doc",
+      "label": "menguji",
+      "kind": "doc"
+    },
+    {
+      "from": "d08",
+      "to": "e_step",
+      "label": "menguji",
+      "kind": "doc"
+    },
+    {
+      "from": "d08",
+      "to": "e_limit",
+      "label": "menguji",
+      "kind": "doc"
+    },
+    {
+      "from": "d08",
+      "to": "e_disb",
+      "label": "menguji",
+      "kind": "doc"
+    },
+    {
+      "from": "d08",
+      "to": "e_outbox",
+      "label": "menguji",
+      "kind": "doc"
+    },
+    {
+      "from": "d09",
+      "to": "e_app",
+      "label": "memeriksa",
+      "kind": "doc"
+    },
+    {
+      "from": "d09",
+      "to": "e_step",
+      "label": "memeriksa",
+      "kind": "doc"
+    },
+    {
+      "from": "d09",
+      "to": "e_cond",
+      "label": "memeriksa",
+      "kind": "doc"
+    },
+    {
+      "from": "d09",
+      "to": "e_limit",
+      "label": "memeriksa",
+      "kind": "doc"
+    },
+    {
+      "from": "d09",
+      "to": "e_disb",
+      "label": "memeriksa",
+      "kind": "doc"
+    },
+    {
+      "from": "d10",
+      "to": "e_app",
+      "label": "mendefinisikan",
+      "kind": "doc"
+    },
+    {
+      "from": "d10",
+      "to": "e_disb",
+      "label": "mendefinisikan",
+      "kind": "doc"
+    },
+    {
+      "from": "d10",
+      "to": "e_outbox",
+      "label": "mendefinisikan",
+      "kind": "doc"
+    },
+    {
+      "from": "d10",
+      "to": "e_doa",
+      "label": "mendefinisikan",
+      "kind": "doc"
+    },
+    {
+      "from": "r_rm",
+      "to": "a_profile",
+      "label": "menjalankan",
+      "kind": "role"
+    },
+    {
+      "from": "r_admin",
+      "to": "a_profile",
+      "label": "menjalankan",
+      "kind": "role"
+    },
+    {
+      "from": "r_rm",
+      "to": "a_convert",
+      "label": "menjalankan",
+      "kind": "role"
+    },
+    {
+      "from": "r_rm",
+      "to": "a_reqdis",
+      "label": "menjalankan",
+      "kind": "role"
+    },
+    {
+      "from": "r_analyst",
+      "to": "a_docs",
+      "label": "menjalankan",
+      "kind": "role"
+    },
+    {
+      "from": "r_analyst",
+      "to": "a_ready",
+      "label": "menjalankan",
+      "kind": "role"
+    },
+    {
+      "from": "r_analyst",
+      "to": "a_send",
+      "label": "dapat mengirim",
+      "kind": "role"
+    },
+    {
+      "from": "r_head",
+      "to": "a_send",
+      "label": "menjalankan",
+      "kind": "role"
+    },
+    {
+      "from": "r_head",
+      "to": "a_apprdis",
+      "label": "menjalankan",
+      "kind": "role"
+    },
+    {
+      "from": "r_head",
+      "to": "a_deleg",
+      "label": "membuat",
+      "kind": "role"
+    },
+    {
+      "from": "r_comm",
+      "to": "a_decide",
+      "label": "menandatangani",
+      "kind": "role"
+    },
+    {
+      "from": "r_legal",
+      "to": "a_bind",
+      "label": "menjalankan",
+      "kind": "role"
+    },
+    {
+      "from": "r_legal",
+      "to": "a_cond",
+      "label": "menjalankan",
+      "kind": "role"
+    },
+    {
+      "from": "r_ops",
+      "to": "a_book",
+      "label": "menjalankan",
+      "kind": "role"
+    },
+    {
+      "from": "r_ops",
+      "to": "a_checkdis",
+      "label": "menjalankan",
+      "kind": "role"
+    },
+    {
+      "from": "r_ops",
+      "to": "a_apprdis",
+      "label": "menjalankan",
+      "kind": "role"
+    },
+    {
+      "from": "r_ops",
+      "to": "a_ack",
+      "label": "menjalankan",
+      "kind": "role"
+    },
+    {
+      "from": "r_ops",
+      "to": "a_retry",
+      "label": "menjalankan",
+      "kind": "role"
+    },
+    {
+      "from": "r_comp",
+      "to": "a_cond",
+      "label": "menjalankan",
+      "kind": "role"
+    },
+    {
+      "from": "r_admin",
+      "to": "a_deleg",
+      "label": "menjalankan",
+      "kind": "role"
+    },
+    {
+      "from": "r_admin",
+      "to": "a_ack",
+      "label": "dapat menjalankan",
+      "kind": "role"
+    },
+    {
+      "from": "r_audit",
+      "to": "e_audit",
+      "label": "membaca",
+      "kind": "role"
+    },
+    {
+      "from": "s_pipe",
+      "to": "a_profile",
+      "label": "berisi",
+      "kind": "stage"
+    },
+    {
+      "from": "s_pipe",
+      "to": "a_convert",
+      "label": "berisi",
+      "kind": "stage"
+    },
+    {
+      "from": "s_draft",
+      "to": "a_submit",
+      "label": "berisi",
+      "kind": "stage"
+    },
+    {
+      "from": "s_review",
+      "to": "a_docs",
+      "label": "berisi",
+      "kind": "stage"
+    },
+    {
+      "from": "s_review",
+      "to": "a_ready",
+      "label": "berisi",
+      "kind": "stage"
+    },
+    {
+      "from": "s_appr",
+      "to": "a_send",
+      "label": "berisi",
+      "kind": "stage"
+    },
+    {
+      "from": "s_appr",
+      "to": "a_decide",
+      "label": "berisi",
+      "kind": "stage"
+    },
+    {
+      "from": "s_legal",
+      "to": "a_bind",
+      "label": "berisi",
+      "kind": "stage"
+    },
+    {
+      "from": "s_legal",
+      "to": "a_cond",
+      "label": "berisi",
+      "kind": "stage"
+    },
+    {
+      "from": "s_limit",
+      "to": "a_book",
+      "label": "berisi",
+      "kind": "stage"
+    },
+    {
+      "from": "s_disb",
+      "to": "a_reqdis",
+      "label": "berisi",
+      "kind": "stage"
+    },
+    {
+      "from": "s_disb",
+      "to": "a_checkdis",
+      "label": "berisi",
+      "kind": "stage"
+    },
+    {
+      "from": "s_disb",
+      "to": "a_apprdis",
+      "label": "berisi",
+      "kind": "stage"
+    },
+    {
+      "from": "s_int",
+      "to": "a_ack",
+      "label": "berisi",
+      "kind": "stage"
+    },
+    {
+      "from": "s_int",
+      "to": "a_retry",
+      "label": "berisi",
+      "kind": "stage"
+    },
+    {
+      "from": "a_profile",
+      "to": "e_borrower",
+      "label": "memperbarui",
+      "kind": "action"
+    },
+    {
+      "from": "a_profile",
+      "to": "e_shareholder",
+      "label": "memperbarui",
+      "kind": "action"
+    },
+    {
+      "from": "a_profile",
+      "to": "e_audit",
+      "label": "mencatat",
+      "kind": "action"
+    },
+    {
+      "from": "a_convert",
+      "to": "e_app",
+      "label": "membuat",
+      "kind": "action"
+    },
+    {
+      "from": "a_convert",
+      "to": "e_facility",
+      "label": "membuat",
+      "kind": "action"
+    },
+    {
+      "from": "a_submit",
+      "to": "e_doc",
+      "label": "memeriksa",
+      "kind": "action"
+    },
+    {
+      "from": "a_docs",
+      "to": "e_doc",
+      "label": "mengubah",
+      "kind": "action"
+    },
+    {
+      "from": "a_ready",
+      "to": "e_app",
+      "label": "mengubah",
+      "kind": "action"
+    },
+    {
+      "from": "a_send",
+      "to": "e_step",
+      "label": "membentuk",
+      "kind": "action"
+    },
+    {
+      "from": "a_decide",
+      "to": "e_decision",
+      "label": "mencatat",
+      "kind": "action"
+    },
+    {
+      "from": "a_decide",
+      "to": "e_step",
+      "label": "menutup",
+      "kind": "action"
+    },
+    {
+      "from": "a_bind",
+      "to": "e_legal",
+      "label": "mengubah",
+      "kind": "action"
+    },
+    {
+      "from": "a_cond",
+      "to": "e_cond",
+      "label": "mengubah",
+      "kind": "action"
+    },
+    {
+      "from": "a_book",
+      "to": "e_limit",
+      "label": "membuat",
+      "kind": "action"
+    },
+    {
+      "from": "a_book",
+      "to": "e_outbox",
+      "label": "mengantrikan",
+      "kind": "action"
+    },
+    {
+      "from": "a_reqdis",
+      "to": "e_disb",
+      "label": "membuat",
+      "kind": "action"
+    },
+    {
+      "from": "a_checkdis",
+      "to": "e_disb",
+      "label": "memverifikasi",
+      "kind": "action"
+    },
+    {
+      "from": "a_apprdis",
+      "to": "e_disb",
+      "label": "menyetujui",
+      "kind": "action"
+    },
+    {
+      "from": "a_apprdis",
+      "to": "e_outbox",
+      "label": "mengantrikan",
+      "kind": "action"
+    },
+    {
+      "from": "a_ack",
+      "to": "e_outbox",
+      "label": "menutup",
+      "kind": "action"
+    },
+    {
+      "from": "a_ack",
+      "to": "e_limit",
+      "label": "menambah utilisasi",
+      "kind": "action"
+    },
+    {
+      "from": "a_ack",
+      "to": "e_disb",
+      "label": "meng-ACK",
+      "kind": "action"
+    },
+    {
+      "from": "a_retry",
+      "to": "e_outbox",
+      "label": "mengulang",
+      "kind": "action"
+    },
+    {
+      "from": "a_deleg",
+      "to": "e_deleg",
+      "label": "mengelola",
+      "kind": "action"
+    },
+    {
+      "from": "a_decide",
+      "to": "e_audit",
+      "label": "mencatat",
+      "kind": "action"
+    },
+    {
+      "from": "a_book",
+      "to": "e_audit",
+      "label": "mencatat",
+      "kind": "action"
+    },
+    {
+      "from": "a_apprdis",
+      "to": "e_audit",
+      "label": "mencatat",
+      "kind": "action"
+    },
+    {
+      "from": "a_cond",
+      "to": "e_audit",
+      "label": "mencatat",
+      "kind": "action"
+    },
+    {
+      "from": "s_pipe",
+      "to": "s_draft",
+      "label": "berikutnya",
+      "kind": "flow"
+    },
+    {
+      "from": "s_draft",
+      "to": "s_review",
+      "label": "berikutnya",
+      "kind": "flow"
+    },
+    {
+      "from": "s_review",
+      "to": "s_appr",
+      "label": "berikutnya",
+      "kind": "flow"
+    },
+    {
+      "from": "s_appr",
+      "to": "s_legal",
+      "label": "berikutnya",
+      "kind": "flow"
+    },
+    {
+      "from": "s_legal",
+      "to": "s_limit",
+      "label": "berikutnya",
+      "kind": "flow"
+    },
+    {
+      "from": "s_limit",
+      "to": "s_disb",
+      "label": "berikutnya",
+      "kind": "flow"
+    },
+    {
+      "from": "s_disb",
+      "to": "s_int",
+      "label": "berikutnya",
+      "kind": "flow"
+    },
+    {
+      "from": "s_appr",
+      "to": "s_review",
+      "label": "RETURNED",
+      "kind": "flow"
+    },
+    {
+      "from": "e_opp",
+      "to": "e_app",
+      "label": "dikonversi menjadi",
+      "kind": "entity"
+    },
+    {
+      "from": "e_app",
+      "to": "e_borrower",
+      "label": "milik",
+      "kind": "entity"
+    },
+    {
+      "from": "e_borrower",
+      "to": "e_shareholder",
+      "label": "memiliki",
+      "kind": "entity"
+    },
+    {
+      "from": "e_app",
+      "to": "e_facility",
+      "label": "memiliki",
+      "kind": "entity"
+    },
+    {
+      "from": "e_facility",
+      "to": "e_facility",
+      "label": "sub-limit dari",
+      "kind": "entity"
+    },
+    {
+      "from": "e_facility",
+      "to": "e_limit",
+      "label": "dibukukan menjadi",
+      "kind": "entity"
+    },
+    {
+      "from": "e_app",
+      "to": "e_doc",
+      "label": "memiliki",
+      "kind": "entity"
+    },
+    {
+      "from": "e_app",
+      "to": "e_step",
+      "label": "memiliki",
+      "kind": "entity"
+    },
+    {
+      "from": "e_app",
+      "to": "e_cond",
+      "label": "memiliki",
+      "kind": "entity"
+    },
+    {
+      "from": "e_app",
+      "to": "e_legal",
+      "label": "memiliki",
+      "kind": "entity"
+    },
+    {
+      "from": "e_app",
+      "to": "e_limit",
+      "label": "memiliki",
+      "kind": "entity"
+    },
+    {
+      "from": "e_app",
+      "to": "e_disb",
+      "label": "memiliki",
+      "kind": "entity"
+    },
+    {
+      "from": "e_step",
+      "to": "e_decision",
+      "label": "berisi",
+      "kind": "entity"
+    },
+    {
+      "from": "e_doa",
+      "to": "e_step",
+      "label": "membentuk",
+      "kind": "entity"
+    },
+    {
+      "from": "e_deleg",
+      "to": "e_step",
+      "label": "memungkinkan tanda tangan",
+      "kind": "entity"
+    },
+    {
+      "from": "e_limit",
+      "to": "e_disb",
+      "label": "membatasi",
+      "kind": "entity"
+    },
+    {
+      "from": "e_disb",
+      "to": "e_outbox",
+      "label": "mengantrikan",
+      "kind": "entity"
+    },
+    {
+      "from": "e_outbox",
+      "to": "sys_lms",
+      "label": "dikirim ke",
+      "kind": "entity"
+    },
+    {
+      "from": "e_user",
+      "to": "e_audit",
+      "label": "menghasilkan",
+      "kind": "entity"
+    },
+    {
+      "from": "e_step",
+      "to": "e_notif",
+      "label": "memicu",
+      "kind": "entity"
+    }
+  ],
+  "stats": {
+    "nodes": 62,
+    "edges": 150,
+    "byType": {
+      "doc": 10,
+      "role": 9,
+      "stage": 8,
+      "action": 16,
+      "entity": 18,
+      "system": 1
+    }
+  }
+}
