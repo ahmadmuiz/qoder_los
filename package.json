@@ -9,7 +9,11 @@
     "start": "next start -p 4310",
     "lint": "next lint",
     "seed": "tsx scripts/seed.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lms:dev": "tsx lms/src/server.ts",
+    "lms:seed": "tsx lms/scripts/seed.ts",
+    "lms:test": "tsx --test lms/tests/engine.test.ts lms/tests/api.test.ts",
+    "lms:typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "next": "15.5.4",

@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { mutate, nextSequence, nowISO, addHours, uid } from "./db";
+import { mutate, nextSequence, nowISO, addHours, readDB, uid } from "./db";
 import { actingFor, activeDelegationsFor, requireUser } from "./auth";
 import {
   canSubmitForApproval,
@@ -943,6 +943,7 @@ export async function bookLimit(formData: FormData) {
       const expiry = new Date(new Date(effectiveFrom).getTime() + facility.tenorMonths * 30 * 86_400_000).toISOString();
       const targetDate = optDate(formData.get("targetDisbursementDate")) ?? facility.targetDisbursementDate ?? availabilityEnd;
       const limId = uid("lim");
+      const borrower = db.borrowers.find((b) => b.id === app.borrowerId);
       db.limits.push({
         id: limId, applicationId: appId, facilityId: facility.id, facilityName: facility.name, currency: "IDR",
         approvedAmount: facility.amount, utilized: 0, outstandingPrincipal: 0,
@@ -965,6 +966,10 @@ export async function bookLimit(formData: FormData) {
           akadType: facility.akadType, amount: facility.amount, currency: "IDR", effectiveFrom,
           expiry, availabilityEndDate: availabilityEnd, drawdownStartDate: facility.drawdownStartDate,
           targetDisbursementDate: targetDate, gracePeriodMonths: facility.gracePeriodMonths,
+          borrowerName: borrower?.name ?? facility.name, borrowerRef: app.borrowerId, applicationCode: app.code,
+          tenorMonths: facility.tenorMonths, rateType: facility.rateType, ratePct: facility.ratePct,
+          baseRatePct: facility.rateType === "FLOATING" ? facility.ratePct : undefined,
+          marginPct: facility.rateType === "FLOATING" ? 0 : undefined,
         },
         status: "QUEUED", attempts: 0, createdAt: nowISO(), updatedAt: nowISO(),
       });
@@ -1062,10 +1067,11 @@ export async function approveDisbursement(formData: FormData) {
       d.approvedBy = user.id;
       d.updatedAt = nowISO();
       const lim = db.limits.find((l) => l.id === d.limitId)!;
+      const facility = db.facilities.find((f) => f.id === lim.facilityId);
       db.outbox.unshift({
         id: uid("ob"), kind: "DISBURSEMENT", refId: d.id, applicationId: d.applicationId,
         idempotencyKey,
-        payload: { txnRef: d.reference, limitRef: lim.lmsRef ?? lim.id, amount: d.amount, valueDate: d.valueDate, beneficiary: d.beneficiaryName, account: d.beneficiaryAccount, bank: d.beneficiaryBank, method: d.method },
+        payload: { txnRef: d.reference, limitRef: lim.lmsRef ?? lim.id, amount: d.amount, valueDate: d.valueDate, beneficiary: d.beneficiaryName, account: d.beneficiaryAccount, bank: d.beneficiaryBank, method: d.method, tenorMonths: facility?.tenorMonths },
         status: "QUEUED", attempts: 0, createdAt: nowISO(), updatedAt: nowISO(),
       });
       audit(db, user, "DISBURSEMENT_APPROVE", "Disbursement", d.reference, `Menyetujui pencairan ${d.reference}`);
@@ -1103,32 +1109,121 @@ export async function rejectDisbursement(formData: FormData) {
 }
 
 // -------------------------------------------------------------- interface
+interface LmsOutboxMessage {
+  kind: string;
+  payload: Record<string, unknown>;
+  idempotencyKey: string;
+}
+
+async function postLmsMessage(msg: LmsOutboxMessage, baseUrl: string): Promise<Record<string, unknown>> {
+  const path =
+    msg.kind === "LIMIT_BOOKING"
+      ? "/api/v1/integrations/los/limit-booking"
+      : msg.kind === "DISBURSEMENT"
+        ? "/api/v1/integrations/los/disbursement"
+        : undefined;
+  if (!path) throw new Error(`Jenis pesan ${msg.kind} belum didukung LMS API v1.`);
+  const headers: Record<string, string> = {
+    "content-type": "application/json",
+    "idempotency-key": msg.idempotencyKey,
+  };
+  if (process.env.LMS_API_KEY) headers["x-api-key"] = process.env.LMS_API_KEY;
+
+  let res: Response;
+  try {
+    res = await fetch(`${baseUrl}${path}`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(msg.payload),
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch (error) {
+    throw new Error(`LMS tidak dapat dihubungi di ${baseUrl}: ${(error as Error).message}`);
+  }
+  const text = await res.text();
+  let body: { data?: Record<string, unknown>; error?: { message?: string } } = {};
+  try {
+    body = JSON.parse(text) as typeof body;
+  } catch {
+    // Non-JSON response: surface the HTTP status below.
+  }
+  if (!res.ok) throw new Error(`LMS menolak pesan (HTTP ${res.status}): ${body.error?.message ?? text.slice(0, 180)}`);
+  return body.data ?? {};
+}
+
 export async function processOutbox(formData: FormData) {
   const user = await requireUser();
   const id = String(formData.get("id"));
   const returnTo = String(formData.get("returnTo") || "/interfaces");
+  const lmsBase = process.env.LMS_API_URL?.trim().replace(/\/+$/, "") || "";
+  let successMessage = "Pesan diproses dan di-acknowledge oleh LMS (simulasi).";
   try {
     guard(user, ["OPS", "ADMIN"]);
+    const snapshot = readDB();
+    const snapshotMsg = snapshot.outbox.find((o) => o.id === id);
+    if (!snapshotMsg) throw new Error("Pesan tidak ditemukan.");
+    if (!["QUEUED", "FAILED"].includes(snapshotMsg.status)) throw new Error("Pesan sudah diproses.");
+
+    let ackRef = "";
+    let scheduleUrl: string | undefined;
+    if (lmsBase) {
+      try {
+        const data = await postLmsMessage(snapshotMsg, lmsBase);
+        ackRef =
+          snapshotMsg.kind === "LIMIT_BOOKING"
+            ? String(data.lmsFacilityRef ?? data.facilityId ?? "")
+            : String(data.drawdownId ?? "");
+        if (!ackRef) throw new Error("LMS tidak mengembalikan referensi fasilitas/drawdown.");
+        if (snapshotMsg.kind === "DISBURSEMENT" && typeof data.scheduleUrl === "string" && data.scheduleUrl) {
+          scheduleUrl = data.scheduleUrl.startsWith("http") ? data.scheduleUrl : `${lmsBase}${data.scheduleUrl}`;
+        }
+      } catch (error) {
+        const message = (error as Error).message;
+        mutate((db) => {
+          const msg = db.outbox.find((o) => o.id === id);
+          if (!msg) return;
+          msg.attempts += 1;
+          msg.status = "FAILED";
+          msg.lastError = message;
+          msg.updatedAt = nowISO();
+          if (msg.kind === "DISBURSEMENT") {
+            const d = db.disbursements.find((x) => x.id === msg.refId);
+            if (d) {
+              d.status = "FAILED";
+              d.notes = `${d.notes} | LMS: ${message}`;
+              d.updatedAt = nowISO();
+            }
+          }
+          audit(db, user, "LMS_NACK", "Outbox", id, `Pesan ${msg.kind} gagal dikirim ke LMS: ${message}`);
+        });
+        throw error;
+      }
+      successMessage = `LMS menerima ${snapshotMsg.kind === "LIMIT_BOOKING" ? "limit booking" : "pencairan"} (${ackRef}).`;
+    } else {
+      ackRef =
+        snapshotMsg.kind === "LIMIT_BOOKING"
+          ? `LMS-LIM-${String(Math.floor(100 + Math.random() * 899)).padStart(6, "0")}`
+          : `LMS-TX-${Math.floor(10000 + Math.random() * 89999)}`;
+    }
+
     mutate((db) => {
       const msg = db.outbox.find((o) => o.id === id);
       if (!msg) throw new Error("Pesan tidak ditemukan.");
       if (!["QUEUED", "FAILED"].includes(msg.status)) throw new Error("Pesan sudah diproses.");
       msg.attempts += 1;
-      msg.status = "SENT";
-      msg.updatedAt = nowISO();
-      // Simulated gateway acknowledgement (see TRD: LMS interface contract)
-      const ackRef = `LMS-TX-${Math.floor(10000 + Math.random() * 89999)}`;
       msg.status = "ACKED";
       msg.lastError = undefined;
+      msg.updatedAt = nowISO();
       if (msg.kind === "LIMIT_BOOKING") {
         const lim = db.limits.find((l) => l.id === msg.refId);
-        if (lim) lim.lmsRef = lim.lmsRef ?? `LMS-LIM-${String(Math.floor(100 + Math.random() * 899)).padStart(6, "0")}`;
+        if (lim) lim.lmsRef = ackRef;
       }
       if (msg.kind === "DISBURSEMENT") {
         const d = db.disbursements.find((x) => x.id === msg.refId);
         if (d) {
           d.status = "ACKNOWLEDGED";
           d.lmsTxnId = ackRef;
+          d.lmsScheduleUrl = scheduleUrl;
           d.updatedAt = nowISO();
           const lim = db.limits.find((l) => l.id === d.limitId);
           if (lim) {
@@ -1144,7 +1239,7 @@ export async function processOutbox(formData: FormData) {
     flash(returnTo, (e as Error).message, "err");
   }
   revalidatePath("/", "layout");
-  flash(returnTo, "Pesan diproses dan di-acknowledge oleh LMS (simulasi).");
+  flash(returnTo, successMessage);
 }
 
 export async function retryOutbox(formData: FormData) {

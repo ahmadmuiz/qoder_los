@@ -37,7 +37,7 @@ Next.js App Router (Node runtime)
                         data/los.json (demo)
 ```
 
-Integrasi keluar tidak memanggil LMS secara sinkron. Aksi pengguna menulis pesan ke koleksi `outbox` di dalam `mutate()`; modul Interface LMS memproses pesan (simulasi acknowledgment) dan menyimpan referensi eksternal.
+Integrasi keluar tidak memanggil LMS secara sinkron dari aksi pengguna. Aksi pengguna menulis pesan ke koleksi `outbox` di dalam `mutate()`; modul Interface LMS memproses pesan dan menyimpan referensi eksternal. Bila `LMS_API_URL` diset, pemrosesan memanggil REST API LMS Nusantara (`lms/`); bila tidak, acknowledgment disimulasikan secara lokal.
 
 # 3. Teknologi dan Versi
 
@@ -173,76 +173,91 @@ Setiap langkah mendapat `dueAt = startedAt + slaHours`. Sisa waktu ditampilkan s
 
 Aksi `bookLimit` dan `approveDisbursement` menulis pesan `OutboxMessage` di dalam `mutate()` yang sama dengan perubahan status. Pengiriman dilakukan terpisah oleh modul Interface LMS (peran OPS/ADMIN).
 
-Status pesan: `QUEUED → SENT → ACKED` atau `FAILED`. Kegagalan tidak membatalkan transaksi bisnis; status entitas tetap dan pesan menunggu retry. Simulasi tidak membatasi jumlah percobaan; kebijakan produksi menetapkan maksimum lima percobaan dengan backoff, lalu eskalasi manual.
+Status pesan: `QUEUED → ACKED` atau `QUEUED → FAILED` lalu `FAILED → QUEUED` melalui retry. Kegagalan tidak membatalkan transaksi bisnis; pesan tersimpan dan menunggu retry. Simulasi tidak membatasi jumlah percobaan; kebijakan produksi menetapkan maksimum lima percobaan dengan backoff, lalu eskalasi manual.
 
 ## 7.2 Idempotency
 
 - Limit: `lim-<limitId>-v<versi>` — perubahan limit yang sama tidak dikirim ganda.
 - Pencairan: `dis-<disbursementId>` — aksi persetujuan menolak pembuatan pesan bila kunci sudah ada.
 
-## 7.3 Kontrak API (Los → LMS)
+## 7.3 Kontrak API (LOS → LMS)
+
+LMS berjalan sebagai microservice terpisah (`lms/`, default port 4311). LOS memanggilnya dari `processOutbox` dengan timeout 15 detik.
 
 ```
-POST /integration/lms/v1/limits
-POST /integration/lms/v1/disbursements
-GET  /integration/lms/v1/transactions/{externalRef}
+POST {LMS_API_URL}/api/v1/integrations/los/limit-booking
+POST {LMS_API_URL}/api/v1/integrations/los/disbursement
 
 Header:
-  Authorization: Bearer <mTLS + OAuth2 token>
-  X-Idempotency-Key: <kunci deterministik>
-  X-Correlation-Id: <trace id>
+  Content-Type: application/json
+  Idempotency-Key: <kunci deterministik>
+  x-api-key: <LMS_API_KEY, bila diaktifkan>
 
-Respons 201:
-{ "status": "ACK", "externalRef": "LMS-LIM-000342",
-  "bookedAt": "2026-11-28T09:00:00+07:00" }
+Respons limit 201:
+{ "data": { "facilityId": "FAC-2026-0006",
+            "lmsFacilityRef": "FAC-2026-0006",
+            "status": "ACTIVE", "idempotent": false } }
+
+Respons pencairan 201:
+{ "data": { "drawdownId": "DD-2026-0007",
+            "firstDueDate": "2026-12-30",
+            "totalDue": 51250000000,
+            "scheduleUrl": "/api/v1/drawdowns/DD-2026-0007/schedule" } }
 ```
 
 Contoh payload pembukaan limit:
 
 ```json
 {
-  "applicationRef": "LA-2026-0003",
+  "facilityId": "fac_4",
+  "facilityName": "BG Pelaksanaan — Jembatan Cisomang",
   "transactionNo": 1,
   "isMain": true,
-  "contractType": "KMK",
+  "contractType": "BG",
   "financingScheme": "CONVENTIONAL",
-  "facilityName": "KMK Revolving — Musim Panen",
-  "approvedAmount": 100000000000,
+  "amount": 45000000000,
   "currency": "IDR",
-  "effectiveFrom": "2026-11-22T00:00:00+07:00",
-  "availabilityEndDate": "2027-10-14T00:00:00+07:00",
-  "targetDisbursementDate": "2026-12-18T00:00:00+07:00",
+  "effectiveFrom": "2026-11-28T00:00:00.000Z",
+  "expiry": "2028-11-17T00:00:00.000Z",
+  "availabilityEndDate": "2028-11-17T00:00:00.000Z",
+  "targetDisbursementDate": "2026-12-08T00:00:00.000Z",
   "gracePeriodMonths": 0,
-  "insurance": { "required": true, "provider": "Jasindo", "coveragePct": 100 },
-  "schedule": "INTEREST_AND_PRINCIPAL_BY_LMS"
+  "borrowerName": "PT Bumi Karya Konstruksi",
+  "borrowerRef": "b_bumi",
+  "applicationCode": "LA-2026-0004",
+  "tenorMonths": 24,
+  "rateType": "FIXED",
+  "ratePct": 1.25
 }
 ```
+
+Untuk fasilitas floating, payload menambahkan `baseRatePct` dan `marginPct`. LMS membentuk fasilitas dengan `externalRef = LOS:<facilityId>`.
 
 Contoh payload pencairan:
 
 ```json
 {
-  "txnRef": "DIS-2026-0191",
-  "limitRef": "LMS-LIM-000342",
-  "amount": 25000000000,
-  "currency": "IDR",
-  "valueDate": "2026-11-30T00:00:00+07:00",
-  "beneficiary": { "name": "CV Mitra Tani Sejahtera",
-                   "account": "987-00-0112233-4",
-                   "bank": "Bank Nusa Cab. Sidoarjo" },
+  "txnRef": "DIS-2026-0193",
+  "limitRef": "FAC-2026-0006",
+  "amount": 5000000000,
+  "valueDate": "2026-11-30T00:00:00.000Z",
+  "beneficiary": "Kementerian PUPR — Satker Jembatan Cisomang",
+  "account": "998-01-0004455-2",
+  "bank": "Bank Nusa Cab. Bandung",
   "method": "TRANSFER",
-  "schedule": "INTEREST_AND_PRINCIPAL_BY_LMS"
+  "tenorMonths": 24
 }
 ```
 
-Field `schedule` menegaskan bahwa penjadwalan angsuran menjadi tanggung jawab LMS.
+Schedule angsuran dibentuk LMS dari parameter fasilitas dan drawdown; LOS tidak mengirim field `schedule`.
 
 ## 7.4 Efek Acknowledgment
 
 | Pesan | Efek |
 |-------|------|
-| LIMIT_BOOKING ACK | `LimitRecord.lmsRef` terisi; limit aktif untuk pencairan |
-| DISBURSEMENT ACK | `Disbursement.status = ACKNOWLEDGED`, `lmsTxnId` terisi, `LimitRecord.utilized += amount`, `outstandingPrincipal += amount`, `firstDrawdownDate ??= valueDate` |
+| LIMIT_BOOKING ACK | `LimitRecord.lmsRef = lmsFacilityRef`; limit aktif untuk pencairan |
+| DISBURSEMENT ACK | `Disbursement.status = ACKNOWLEDGED`, `lmsTxnId = drawdownId`, `lmsScheduleUrl` diisi, `LimitRecord.utilized += amount`, `outstandingPrincipal += amount`, `firstDrawdownDate ??= valueDate` |
+| NACK / timeout | Outbox `FAILED` + `lastError`; pencairan `FAILED`; audit `LMS_NACK`; dapat di-retry dengan kunci yang sama |
 
 # 8. Keamanan dan Kontrol
 

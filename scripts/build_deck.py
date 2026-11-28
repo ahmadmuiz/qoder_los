@@ -234,7 +234,7 @@ def agenda(prs, n):
     items = [
         ("01", "Konteks & tujuan", "Masalah origination, ruang lingkup, dan manfaat"),
         ("02", "Proses & tata kelola", "Sembilan tahap, profil SLIK, fasilitas multi-transaksi, DoA"),
-        ("03", "Arsitektur & integrasi", "Next.js, server actions, outbox, kontrak LMS"),
+        ("03", "Arsitektur & integrasi", "Next.js, microservice LMS, outbox, kontrak API"),
         ("04", "Demonstrasi & bukti", "Dataset demo, pengujian alur, hasil verifikasi"),
         ("05", "Jalan ke produksi", "Migrasi data, SSO, object storage, broker, observabilitas"),
     ]
@@ -584,8 +584,8 @@ def gates(prs, n):
 
 def architecture(prs, n):
     s = blank(prs)
-    header(s, "Arsitektur", "Monolit Next.js dengan batas domain yang jelas",
-           "Server-authoritative; persistensi demo berupa JSON dengan penulisan atomik.")
+    header(s, "Arsitektur", "LOS Next.js dengan LMS microservice terpisah",
+           "Server-authoritative; LOS mengirim fakta lewat outbox, LMS menghitung jadwal.")
     layers = [
         ("UI", "React 19 · Server & Client Components · Tailwind · Kanban, stepper, timeline", NAVY),
         ("Aksi", "Server Actions — validasi, otorisasi, mutasi, audit, notifikasi", NAVY_MID),
@@ -602,7 +602,7 @@ def architecture(prs, n):
 
     rect(s, 7.82, 2.3, 4.88, 2.35, fill=NAVY, shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.05)
     text(s, 8.05, 2.44, 4.4, 0.3, "ALUR INTEGRASI", size=9.5, color=BRASS, bold=True)
-    flow_items = ["Aksi pengguna", "mutate() + outbox", "Queue lokal", "LMS (simulasi)", "ACK + referensi"]
+    flow_items = ["Aksi pengguna", "mutate() + outbox", "Queue lokal", "LMS API :4311", "ACK + scheduleUrl"]
     fx = 8.05
     for i, item in enumerate(flow_items):
         yy = 2.8 + i * 0.32
@@ -611,7 +611,7 @@ def architecture(prs, n):
     rect(s, 7.82, 4.85, 4.88, 1.55, fill=WHITE, line=LINE, shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.06)
     text(s, 8.05, 4.97, 4.4, 0.28, "Stack", size=9.5, color=BRASS_DARK, bold=True)
     text(s, 8.05, 5.28, 4.45, 1.0,
-         "Next.js 15.5 · React 19.1 · TypeScript 5.7\nNode.js ≥ 20 · Tailwind 3.4 · tsx",
+         "LOS: Next.js 15.5 · React 19.1 · TS 5.7\nLMS: Node http · TS · UI server-rendered",
          size=9.8, color=SLATE, spacing=1.15)
 
     text(s, 0.75, 6.42, 6.7, 0.5, "Produksi: ganti store dengan PostgreSQL, SSO OIDC, object storage, dan broker pesan.",
@@ -622,31 +622,33 @@ def architecture(prs, n):
 
 def integration(prs, n):
     s = blank(prs)
-    header(s, "Integrasi LMS", "Transactional outbox dan idempotensi",
-           "LOS tidak pernah memanggil LMS secara langsung dari aksi pengguna.")
+    header(s, "Integrasi LMS", "Transactional outbox dan API idempotent",
+           "LOS tidak memanggil LMS secara langsung dari aksi pengguna.")
     code = (
-        'POST /integration/lms/v1/disbursements\n'
-        'X-Idempotency-Key: dis-dis_4\n'
-        'X-Correlation-Id: 9f2c…\n\n'
+        'POST {LMS_API_URL}/api/v1/integrations/los/disbursement\n'
+        'Idempotency-Key: dis-dis_c0cd7dc3\n'
+        'x-api-key: <LMS_API_KEY, opsional>\n\n'
         '{\n'
-        '  "txnRef": "DIS-2026-0192",\n'
-        '  "limitRef": "LMS-LIM-000342",\n'
-        '  "amount": 10000000000,\n'
-        '  "valueDate": "2026-12-01T00:00:00+07:00",\n'
-        '  "beneficiary": { "name": "PT Agro Lestari",\n'
-        '                   "account": "123-00-0456789-1" },\n'
-        '  "schedule": "INTEREST_AND_PRINCIPAL_BY_LMS"\n'
+        '  "txnRef": "DIS-2026-0193",\n'
+        '  "limitRef": "FAC-2026-0006",\n'
+        '  "amount": 5000000000,\n'
+        '  "valueDate": "2026-11-30",\n'
+        '  "beneficiary": "Kementerian PUPR",\n'
+        '  "account": "998-01-0004455-2",\n'
+        '  "bank": "Bank Nusa Cab. Bandung",\n'
+        '  "method": "TRANSFER",\n'
+        '  "tenorMonths": 24\n'
         '}'
     )
     rect(s, 0.75, 2.3, 6.55, 3.7, fill=RGBColor(0x14, 0x22, 0x33), shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.04)
-    text(s, 1.0, 2.48, 6.1, 3.4, code, size=9.6, color=RGBColor(0xD6, 0xE4, 0xF0), font="Consolas", spacing=1.05)
-    text(s, 0.75, 6.15, 6.55, 0.4, "Field schedule menegaskan penjadwalan angsuran milik LMS.", size=9.2, color=SLATE, italic=True)
+    text(s, 1.0, 2.48, 6.1, 3.4, code, size=9.2, color=RGBColor(0xD6, 0xE4, 0xF0), font="Consolas", spacing=1.05)
+    text(s, 0.75, 6.15, 6.55, 0.4, "Schedule angsuran dibentuk LMS dari parameter fasilitas; LOS hanya mengirim fakta pencairan.", size=9.2, color=SLATE, italic=True)
 
     cards = [
         ("Idempotensi", "Kunci deterministik lim-<id>-v<n> dan dis-<id> mencegah pencatatan ganda.", NAVY_MID),
-        ("Ketahanan gagal", "Pesan FAILED dipertahankan; retry hingga 5 kali tanpa membatalkan transaksi.", AMBER),
+        ("LIVE atau simulasi", "LMS_API_URL aktif → HTTP nyata; tanpa itu ACK simulasi lokal tetap berjalan.", AMBER),
         ("Satu transaksi logis", "Perubahan status dan pesan ditulis dalam mutate() yang sama.", NAVY),
-        ("Acknowledgment", "ACK menyimpan lmsRef/lmsTxnId dan menaikkan utilisasi limit.", GREEN),
+        ("Acknowledgment", "ACK menyimpan lmsRef, lmsTxnId, scheduleUrl, dan menaikkan utilisasi.", GREEN),
     ]
     y = 2.3
     for title, body, tone in cards:
@@ -656,7 +658,47 @@ def integration(prs, n):
         text(s, 7.86, y + 0.4, 4.65, 0.5, body, size=9.2, color=SLATE, spacing=0.98)
         y += 1.04
     footer(s, n)
-    notes(s, "Pada demo, pengiriman disimulasikan: pesan QUEUED menjadi ACKED, referensi LMS dibuat, dan utilisasi limit bertambah.")
+    notes(s, "Alur LIVE sudah diuji: limit LA-2026-0004 menjadi FAC-2026-0006, pencairan DIS-2026-0193 menjadi DD-2026-0007 dengan schedule 24 periode.")
+
+
+def lms_overview(prs, n):
+    s = blank(prs)
+    header(s, "LMS Nusantara", "Mesin jadwal angsuran sebagai layanan terpisah",
+           "UI dan REST API sendiri; LOS hanya mengirim fakta, LMS menghitung dan menyimpan schedule.")
+
+    rect(s, 0.75, 2.3, 6.0, 3.65, fill=WHITE, line=LINE, shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.05)
+    text(s, 0.98, 2.45, 5.5, 0.3, "ENGINE SCHEDULE", size=9.5, color=BRASS_DARK, bold=True)
+    bullets(s, 0.98, 2.82, 5.5, 3.0, [
+        ("Day count — ", "ACT/360, ACT/365, 30/360 (NASD)"),
+        ("Amortisasi — ", "annuity, effective, flat, bullet; balloon"),
+        ("Frekuensi — ", "bunga dan pokok terpisah: bulanan s.d. tahunan"),
+        ("Grace — ", "interest-only atau full moratorium + kapitalisasi"),
+        ("Rate — ", "fixed atau floating (base + margin); syariah"),
+        ("Lifecycle — ", "refloat, restrukturisasi, standstill, write-off"),
+    ], size=10.2, spacing=5)
+
+    rect(s, 6.95, 2.3, 5.75, 3.65, fill=WHITE, line=LINE, shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.05)
+    text(s, 7.18, 2.45, 5.2, 0.3, "UI & OPERASI", size=9.5, color=BRASS_DARK, bold=True)
+    bullets(s, 7.18, 2.82, 5.2, 3.0, [
+        ("Dashboard — ", "plafon, outstanding, maturity, cashflow"),
+        ("Detail tranche — ", "schedule sticky, grace, status per baris"),
+        ("Aksi — ", "bayar, refloat, restrukturisasi, standstill, write-off"),
+        ("Report — ", "portfolio, jatuh tempo, maturity, lifecycle + CSV"),
+        ("Kontrak API — ", "halaman /api-docs dengan contoh payload"),
+    ], size=10.2, spacing=5)
+
+    stats = [
+        ("4311", "Port LMS", "UI + API v1"),
+        ("48", "Automated tests", "36 engine · 12 API"),
+        ("9", "Endpoint inti", "fasilitas, tranche, lifecycle, report"),
+        ("LIVE", "Gateway LOS", "LMS_API_URL + idempotency"),
+    ]
+    x = 0.75
+    for value, label, sub in stats:
+        stat(s, x, 6.08, 2.9, 0.95, value, label, sub)
+        x += 3.02
+    footer(s, n)
+    notes(s, "LMS berjalan di folder lms/ sebagai Node HTTP server mandiri. Drawdown menghasilkan schedule per tranche; outstanding dan lifecycle menjadi sumber kebenaran.")
 
 
 def demo_numbers(prs, n):
@@ -740,17 +782,18 @@ def verification(prs, n):
         ("Login & navigasi", "14 identitas demo; dashboard, pipeline, pengajuan, admin, laporan merespons 200.", GREEN),
         ("Delegasi & kuorum", "Rudi menandatangani atas nama Hendra; hitungan komite 1 → 2 dari 3; notifikasi terkirim.", GREEN),
         ("Maker–checker", "Fitri menyetujui pencairan yang diajukan Budi; outbox DISBURSEMENT terbentuk.", GREEN),
-        ("Outbox & ACK", "Pesan QUEUED di-ACK; utilised limit 40 → 50 M; lmsTxnId tersimpan.", GREEN),
+        ("Outbox & ACK", "Pesan QUEUED di-ACK; utilised limit naik; lmsTxnId dan scheduleUrl tersimpan.", GREEN),
+        ("LMS engine", "36 engine test + 12 API test lulus: day count, grace, lifecycle, integrasi, report.", GREEN),
         ("Gate & validasi", "Guard idempotensi mencegah pesan ganda; CP, kelengkapan profil SLIK, dan gate limit memblokir aksi.", GREEN),
-        ("Kualitas kode", "tsc --noEmit bersih; seed stabil; seluruh rute utama 200.", GREEN),
+        ("Kualitas kode", "LOS dan LMS lolos tsc --noEmit; seluruh rute utama 200.", GREEN),
     ]
     y = 2.3
     for title, body, tone in checks:
-        rect(s, 0.75, y, 11.95, 0.68, fill=WHITE, line=LINE, shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.12)
-        rect(s, 0.75, y + 0.22, 0.24, 0.24, fill=tone, shape=MSO_SHAPE.OVAL)
-        text(s, 1.12, y + 0.09, 3.3, 0.3, title, size=10.5, color=NAVY, bold=True)
-        text(s, 4.55, y + 0.14, 8.0, 0.45, body, size=9.6, color=SLATE)
-        y += 0.76
+        rect(s, 0.75, y, 11.95, 0.58, fill=WHITE, line=LINE, shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.12)
+        rect(s, 0.75, y + 0.17, 0.24, 0.24, fill=tone, shape=MSO_SHAPE.OVAL)
+        text(s, 1.12, y + 0.06, 3.3, 0.28, title, size=10.2, color=NAVY, bold=True)
+        text(s, 4.55, y + 0.1, 8.0, 0.4, body, size=9.2, color=SLATE)
+        y += 0.65
     footer(s, n)
     notes(s, "Bukti uji juga dicatat pada dokumen FSD (34 skenario UAT) dan knowledge base proyek.")
 
@@ -764,7 +807,7 @@ def roadmap(prs, n):
         ["Persistensi", "Berkas JSON atomik", "PostgreSQL + transaksi & penguncian"],
         ["Identitas", "Mock SSO (pilih pengguna)", "OIDC/SAML korporat, cookie bertanda tangan"],
         ["Dokumen", "Metadata + tautan", "Object storage, versi, antivirus"],
-        ["Integrasi", "Outbox + ACK simulasi", "Worker + broker, DLQ, observabilitas"],
+        ["Integrasi", "Outbox + gateway LMS idempotent", "Worker + broker, DLQ, observabilitas"],
         ["Audit", "Append-only di JSON", "Tabel audit immutable + retensi regulasi"],
         ["Operasi", "Single instance", "Multi-instance, backup, DR, APM"],
     ]
@@ -809,11 +852,12 @@ def main() -> None:
     gates(prs, 11)
     architecture(prs, 12)
     integration(prs, 13)
-    demo_numbers(prs, 14)
-    screens(prs, 15)
-    verification(prs, 16)
-    roadmap(prs, 17)
-    closing(prs, 18)
+    lms_overview(prs, 14)
+    demo_numbers(prs, 15)
+    screens(prs, 16)
+    verification(prs, 17)
+    roadmap(prs, 18)
+    closing(prs, 19)
 
     out = Path("deliverables/NusaLOS-Presentation.pptx")
     out.parent.mkdir(parents=True, exist_ok=True)

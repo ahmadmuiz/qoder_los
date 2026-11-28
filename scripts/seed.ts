@@ -738,7 +738,7 @@ const db: DB = {
   users, borrowers, opportunities, applications, facilities, documents, financials, collaterals,
   approvalSteps, approvalDecisions, conditions, legalBindings, limits, disbursements, outbox,
   notifications, audits, delegations, doaRules, docTemplates,
-  sequences: { APP: 7, OPP: 9, LIM: 1, DIS: 191 },
+  sequences: { APP: 7, OPP: 9, LIM: 1, DIS: 192 },
 };
 
 writeDB(db);

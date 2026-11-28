@@ -1074,7 +1074,10 @@ export function DisbursementPanel({ db, app, user }: Ctx) {
                         <td className="td text-[12px]">{d.beneficiaryName}<p className="text-[10.5px] text-slate-400">{d.beneficiaryBank}</p></td>
                         <td className="td text-[12px]">{fmtDate(d.valueDate)}</td>
                         <td className="td"><StatusBadge value={d.status} /></td>
-                        <td className="td font-mono text-[10.5px] text-slate-500">{d.lmsTxnId ?? "—"}</td>
+                        <td className="td font-mono text-[10.5px] text-slate-500">
+                          {d.lmsTxnId ?? "—"}
+                          {d.lmsScheduleUrl ? <a href={d.lmsScheduleUrl} target="_blank" rel="noreferrer" className="ml-1 text-navy-700 underline">jadwal</a> : null}
+                        </td>
                         <td className="td">
                           <div className="flex flex-wrap gap-1">
                             {isOps && d.status === "REQUESTED" ? (

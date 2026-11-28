@@ -7,30 +7,36 @@ import { Badge, Card, CardHeader, Empty, Flash, PageHeader, Stat, StatusBadge } 
 
 export const dynamic = "force-dynamic";
 
-const CONTRACT = `POST /integration/lms/v1/limits
-POST /integration/lms/v1/disbursements
-GET  /integration/lms/v1/transactions/{externalRef}
+const CONTRACT = `POST /api/v1/integrations/los/limit-booking
+POST /api/v1/integrations/los/disbursement
+GET  /api/v1/drawdowns/{id}/schedule
 
 Headers
-  Authorization: Bearer <mTLS + OAuth2 token>
-  X-Idempotency-Key: <deterministic key>
-  X-Correlation-Id: <trace id>
+  Content-Type: application/json
+  Idempotency-Key: <deterministic key>
+  x-api-key: <LMS_API_KEY, bila diaktifkan>
 
-Response 201
-{ "status": "ACK", "externalRef": "LMS-LIM-000342",
-  "bookedAt": "2026-11-28T09:00:00+07:00" }`;
+Response limit booking 201
+{ "data": { "facilityId": "FAC-2026-0001",
+            "lmsFacilityRef": "FAC-2026-0001",
+            "status": "ACTIVE", "idempotent": false } }
+
+Response pencairan 201
+{ "data": { "drawdownId": "DD-2026-0001",
+            "firstDueDate": "2026-03-15",
+            "totalDue": 138750000000,
+            "scheduleUrl": "/api/v1/drawdowns/DD-2026-0001/schedule" } }`;
 
 const SAMPLE = `{
   "txnRef": "DIS-2026-0191",
-  "limitRef": "LMS-LIM-000342",
+  "limitRef": "FAC-2026-0001",
   "amount": 25000000000,
-  "currency": "IDR",
-  "valueDate": "2026-11-30T00:00:00+07:00",
-  "beneficiary": { "name": "CV Mitra Tani Sejahtera",
-                   "account": "987-00-0112233-4",
-                   "bank": "Bank Nusa Cab. Sidoarjo" },
+  "valueDate": "2026-11-30",
+  "beneficiary": "CV Mitra Tani Sejahtera",
+  "account": "987-00-0112233-4",
+  "bank": "Bank Nusa Cab. Sidoarjo",
   "method": "TRANSFER",
-  "schedule": "INTEREST_AND_PRINCIPAL_BY_LMS"
+  "tenorMonths": 24
 }`;
 
 export default async function InterfacesPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
@@ -38,6 +44,7 @@ export default async function InterfacesPage({ searchParams }: { searchParams: P
   const user = (await getCurrentUser())!;
   const db = readDB();
   const canOperate = ["OPS", "ADMIN"].includes(user.role);
+  const lmsBase = process.env.LMS_API_URL?.trim();
   const msgs = db.outbox.slice().sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   const counts = {
     queued: msgs.filter((m) => m.status === "QUEUED").length,
@@ -50,10 +57,11 @@ export default async function InterfacesPage({ searchParams }: { searchParams: P
       <PageHeader title="Interface Loan Management System" subtitle="Transactional outbox — setiap perubahan limit & pencairan dijembatani ke LMS secara idempotent" />
       <Flash ok={sp.ok} err={sp.err} />
 
-      <div className="mb-5 grid gap-3 sm:grid-cols-3">
+      <div className="mb-5 grid gap-3 sm:grid-cols-4">
         <Stat label="Antrian" value={counts.queued} sub="menunggu diproses" tone="amber" />
         <Stat label="Acknowledged" value={counts.acked} sub="diterima LMS" tone="emerald" />
         <Stat label="Gagal" value={counts.failed} sub="perlu retry / investigasi" tone={counts.failed ? "rose" : "navy"} />
+        <Stat label="Mode gateway" value={lmsBase ? "LIVE" : "SIM"} sub={lmsBase ?? "set LMS_API_URL untuk koneksi nyata"} tone={lmsBase ? "emerald" : "navy"} />
       </div>
 
       <div className="grid gap-5 xl:grid-cols-3">
@@ -122,7 +130,7 @@ export default async function InterfacesPage({ searchParams }: { searchParams: P
           </Card>
         </div>
       </div>
-      <p className="mt-4 text-[11px] text-slate-400">Akses: {user.role}. Pengiriman antrian hanya untuk Operasional Kredit. Pengiriman pada demo disimulasikan (acknowledgment palsu).</p>
+      <p className="mt-4 text-[11px] text-slate-400">Akses: {user.role}. Pengiriman antrian hanya untuk Operasional Kredit. {lmsBase ? `Gateway aktif ke ${lmsBase}; acknowledgment dan drawdown ID disimpan dari respons LMS.` : "LMS_API_URL belum diset — pengiriman memakai acknowledgment simulasi lokal."}</p>
     </>
   );
 }

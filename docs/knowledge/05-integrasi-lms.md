@@ -1,17 +1,17 @@
 # 05 — Integrasi LMS (Transactional Outbox)
 
-Referensi: `lib/actions.ts` (`approveDisbursement`, `processOutbox`, `retryOutbox`, `bookLimit`), `lib/types.ts` (`OutboxMessage`, `LimitRecord`, `Disbursement`), layar `app/(console)/interfaces/page.tsx`.
+Referensi: `lib/actions.ts` (`bookLimit`, `approveDisbursement`, `processOutbox`, `retryOutbox`), `lib/types.ts` (`OutboxMessage`, `LimitRecord`, `Disbursement`), layar `app/(console)/interfaces/page.tsx`, serta microservice `lms/` (`docs/knowledge` ini hanya membahas sisi LOS).
 
 ## 1. Mengapa outbox, bukan API call langsung
 
 LOS **tidak** memanggil LMS di dalam Server Action yang sama dengan penyimpanan data. Alasannya:
 
-1. **Konsistensi** — keputusan bisnis (pencairan disetujui) dan pesan integrasi harus ada atau tidak ada bersama. Keduanya ditulis dalam satu `mutate()`.
+1. **Konsistensi** — keputusan bisnis dan pesan integrasi harus ada atau tidak ada bersama. Keduanya ditulis dalam satu `mutate()`.
 2. **Bisa diulang** — kegagalan jaringan tidak kehilangan instruksi; pesan tetap tersimpan dan dapat dikirim ulang.
-3. **Idempotensi** — LMS dapat menerima pesan yang sama lebih dari sekali tanpa mencatat transaksi ganda.
+3. **Idempotensi** — LMS menerima pesan yang sama lebih dari sekali tanpa mencatat transaksi ganda.
 4. **Observabilitas** — antrian dapat diperiksa, di-retry, dan diaudit tanpa membuka log server.
 
-LMS adalah pemilik jadwal angsuran, bunga, dan amortisasi. LOS hanya mengirim fakta: limit yang harus dibukukan dan instruksi pencairan.
+LMS adalah pemilik jadwal angsuran, bunga, amortisasi, dan outstanding. LOS hanya mengirim fakta: limit yang harus dibukukan dan instruksi pencairan.
 
 ## 2. Model pesan
 
@@ -31,7 +31,7 @@ interface OutboxMessage {
 }
 ```
 
-Siklus status: `QUEUED → SENT → ACKED`, atau `SENT → FAILED` (di simulasi, `processOutbox` langsung `ACKED`). `FAILED → QUEUED` lewat retry. `ACKED` bersifat final.
+Siklus status: `QUEUED → ACKED`, atau `QUEUED → FAILED` lalu `FAILED → QUEUED` via retry. `ACKED` final.
 
 ### Kunci idempotensi
 
@@ -40,129 +40,149 @@ Siklus status: `QUEUED → SENT → ACKED`, atau `SENT → FAILED` (di simulasi,
 | Pembukuan limit baru | `lim-<limitId>-v1` | Versi naik bila limit diperbarui (`LIMIT_UPDATE`) |
 | Pencairan | `dis-<disbursementId>` | Satu pencairan hanya boleh punya satu instruksi |
 
-`approveDisbursement` **menolak** bila kunci `dis-<id>` sudah ada di outbox, termasuk bila pesan lama berstatus `FAILED`. Untuk mengirim ulang, gunakan retry pesan yang sama — jangan menyetujui ulang.
+`approveDisbursement` menolak bila kunci `dis-<id>` sudah ada, termasuk bila pesan lama `FAILED`. Untuk mengirim ulang, gunakan retry pesan yang sama — jangan menyetujui ulang.
 
 ## 3. Titik pembuatan pesan
 
 ### `bookLimit` (OPS/ADMIN), per transaksi
 
-Prasyarat: status `LEGAL_BINDING`/`LIMIT_ESTABLISHED`, perjanjian `SIGNED`/`REGISTERED`, tidak ada CP wajib `OPEN`, belum ada limit `ACTIVE` untuk fasilitas itu, dan bila `subLimitOf` terisi plafon utama induk harus sudah `ACTIVE`.
+Prasyarat: status `LEGAL_BINDING`/`LIMIT_ESTABLISHED`, perjanjian `SIGNED`/`REGISTERED`, tidak ada CP wajib `OPEN`, belum ada limit `ACTIVE` untuk fasilitas itu, dan bila `subLimitOf` terisi plafon induk harus `ACTIVE`.
 
-Menulis bersamaan: `LimitRecord` (`ACTIVE`, `utilized: 0`, `outstandingPrincipal: 0`), pesan `LIMIT_BOOKING` berstatus `QUEUED`, status pengajuan `LIMIT_ESTABLISHED`, audit `LIMIT_BOOK`, notifikasi ke pemilik.
+Menulis bersamaan: `LimitRecord` (`ACTIVE`, utilised 0), pesan `LIMIT_BOOKING` `QUEUED`, status pengajuan `LIMIT_ESTABLISHED`, audit `LIMIT_BOOK`, notifikasi ke pemilik.
 
-Payload:
+Payload aktual:
 
 ```json
 {
-  "facilityId": "fac_1",
-  "facilityName": "Plafon Utama — KMK",
+  "facilityId": "fac_4",
+  "facilityName": "BG Pelaksanaan — Jembatan Cisomang",
   "transactionNo": 1,
   "isMain": true,
-  "subLimitOf": null,
-  "contractType": "KMK",
+  "contractType": "BG",
   "financingScheme": "CONVENTIONAL",
-  "amount": 600000000000,
+  "amount": 45000000000,
   "currency": "IDR",
-  "effectiveFrom": "2026-10-15T…",
-  "availabilityEndDate": "2027-10-15T…",
-  "targetDisbursementDate": "2026-12-01T…",
+  "effectiveFrom": "2026-11-28T00:00:00.000Z",
+  "expiry": "2028-11-17T00:00:00.000Z",
+  "availabilityEndDate": "2028-11-17T00:00:00.000Z",
+  "targetDisbursementDate": "2026-12-08T00:00:00.000Z",
   "gracePeriodMonths": 0,
-  "targetUtilizationPct": 90,
-  "expiry": "2036-…"
+  "borrowerName": "PT Bumi Karya Konstruksi",
+  "borrowerRef": "b_bumi",
+  "applicationCode": "LA-2026-0004",
+  "tenorMonths": 24,
+  "rateType": "FIXED",
+  "ratePct": 1.25
 }
 ```
+
+Untuk fasilitas floating, payload menambahkan `baseRatePct` dan `marginPct`. LMS membentuk fasilitas dengan `externalRef = LOS:<facilityId>` dan mengembalikan `facilityId` + `lmsFacilityRef`.
 
 ### `approveDisbursement` (OPS/CREDIT_HEAD/ADMIN)
 
 Prasyarat: status `CHECKED`, penyetuju bukan pengaju, kunci `dis-<id>` belum ada.
 
-Peserta maker–checker:
-
 | Peran | Aksi | Status hasil |
 |-------|------|--------------|
 | Pemilik/RM | `requestDisbursement` | `REQUESTED` |
 | OPS | `checkDisbursement` | `CHECKED` |
-| OPS/CREDIT_HEAD (selain pengaju) | `approveDisbursement` | `APPROVED` + outbox `QUEUED` |
-| OPS/CREDIT_HEAD | `rejectDisbursement` | `REJECTED` |
+| OPS/CREDIT_HEAD/ADMIN (selain pengaju) | `approveDisbursement` | `APPROVED` + outbox `QUEUED` |
+| OPS/CREDIT_HEAD/ADMIN | `rejectDisbursement` | `REJECTED` |
 
-Payload:
+Payload aktual:
 
 ```json
 {
-  "txnRef": "DIS-2026-0192",
-  "limitRef": "LMS-LIM-000342",
-  "amount": 10000000000,
-  "valueDate": "2026-12-01T…",
-  "beneficiary": "PT Agro Lestari Mandiri",
-  "account": "123-00-0456789-1",
-  "bank": "Bank Nusa Cab. Surabaya",
-  "method": "TRANSFER"
+  "txnRef": "DIS-2026-0193",
+  "limitRef": "FAC-2026-0006",
+  "amount": 5000000000,
+  "valueDate": "2026-11-30T00:00:00.000Z",
+  "beneficiary": "Kementerian PUPR — Satker Jembatan Cisomang",
+  "account": "998-01-0004455-2",
+  "bank": "Bank Nusa Cab. Bandung",
+  "method": "TRANSFER",
+  "tenorMonths": 24
 }
 ```
 
-`limitRef` memakai `lmsRef` limit bila sudah ada; jika belum, dipakai id lokal sebagai referensi sementara.
+`limitRef` memakai `lmsRef` dari limit bila sudah tersinkron. Bila limit masih memakai referensi simulasi, pengiriman LIVE akan ditolak LMS — gunakan limit yang dibukukan melalui gateway aktif.
 
 ## 4. Pemrosesan dan acknowledgment
 
-`processOutbox` (OPS/ADMIN), hanya untuk `QUEUED`/`FAILED`:
+`processOutbox` (OPS/ADMIN) menerima `QUEUED`/`FAILED`.
 
-1. `attempts += 1`, status `SENT`.
-2. Simulasi gateway mengembalikan `LMS-TX-<5 digit>` dan status `ACKED`.
-3. Efek per jenis:
-   - `LIMIT_BOOKING` → `LimitRecord.lmsRef` diisi `LMS-LIM-<6 digit>` bila belum ada.
-   - `DISBURSEMENT` → pencairan `ACKNOWLEDGED`, `lmsTxnId` diisi, `LimitRecord.utilized += amount` dan `outstandingPrincipal += amount` pada transaksi yang ditarik; `firstDrawdownDate` diisi tanggal valuta bila masih kosong.
-4. Audit `LMS_ACK` mencatat referensi acknowledgment.
+### Mode LIVE — `LMS_API_URL` diset
 
-**Penting:** utilisasi dan outstanding limit **hanya** bertambah saat ACK, bukan saat pengajuan atau persetujuan. Ini menjaga agar plafon tersedia tidak terpotong oleh instruksi yang belum diterima LMS. Perlindungan terhadap overdisbursement sebelum ACK dilakukan di `requestDisbursement` dengan menghitung nominal berstatus `REQUESTED/CHECKED/APPROVED/SENT` sebagai *pending*, per `limitId` transaksi.
+1. `POST <LMS_API_URL>/api/v1/integrations/los/limit-booking` atau `/disbursement`.
+2. Header: `content-type: application/json`, `idempotency-key: <kunci>`, dan `x-api-key` bila `LMS_API_KEY` diset. Timeout 15 detik.
+3. Respons sukses:
+   - limit → `data.lmsFacilityRef` (atau `facilityId`) disimpan ke `LimitRecord.lmsRef`;
+   - pencairan → `data.drawdownId` disimpan ke `Disbursement.lmsTxnId`, `data.scheduleUrl` dinormalisasi menjadi URL absolut di `Disbursement.lmsScheduleUrl`.
+4. Efek pencairan ACK: status `ACKNOWLEDGED`, `LimitRecord.utilized += amount`, `outstandingPrincipal += amount`, `firstDrawdownDate` diisi value date bila kosong.
+5. Audit `LMS_ACK` mencatat referensi.
 
-### Retry
+### Mode simulasi — `LMS_API_URL` kosong
 
-`retryOutbox` hanya menerima `FAILED`: status kembali `QUEUED`, `attempts += 1`, audit `LMS_RETRY`. Kebijakan produksi yang disarankan: maksimum 5 percobaan dengan backoff eksponensial, lalu eskalasi manual. Simulasi tidak menjalankan job otomatis; operator menekan tombol di layar **Antarmuka LMS**.
+Gateway lokal mengembalikan `LMS-LIM-<6 digit>` / `LMS-TX-<5 digit>`, status `ACKED`, tanpa panggilan jaringan. Berguna untuk demo tanpa dua proses.
 
-## 5. Kontrak API yang disimulasikan
+### Kegagalan
 
-| Elemen | Nilai simulasi | Rekomendasi produksi |
-|--------|----------------|----------------------|
-| Transport | fungsi internal `processOutbox` | HTTPS REST + mTLS |
-| Endpoint limit | — | `POST /v1/limits`, `PATCH /v1/limits/{ref}` |
-| Endpoint pencairan | — | `POST /v1/disbursements` |
-| Idempotensi | kolom `idempotencyKey` | header `Idempotency-Key` |
-| Acknowledgment | `LMS-TX-…`, `LMS-LIM-…` | `202 Accepted` + `transactionId`, webhook status |
-| Kegagalan | status `FAILED` + `lastError` | 4xx final, 5xx/timeout dapat di-retry |
-| Jadwal angsuran | tidak dikirim | dibuat LMS dari parameter fasilitas |
+Respons non-2xx, timeout, atau payload tanpa referensi menandai pesan `FAILED` dengan `lastError`, menandai pencairan `FAILED`, dan menulis audit `LMS_NACK`. Pengiriman ulang lewat `retryOutbox` memakai kunci idempoten yang sama.
 
-Contoh kontrak pencairan:
+**Penting:** utilisasi dan outstanding **hanya** bertambah saat ACK, bukan saat pengajuan atau persetujuan. Perlindungan overdisbursement dihitung di `requestDisbursement` dengan memasukkan nominal `REQUESTED/CHECKED/APPROVED/SENT` sebagai *pending* per `limitId`.
+
+## 5. Kontrak API LMS yang dipakai
+
+| Elemen | Nilai |
+|--------|-------|
+| Transport | HTTP REST, `LMS_API_URL` |
+| Limit booking | `POST /api/v1/integrations/los/limit-booking` |
+| Pencairan | `POST /api/v1/integrations/los/disbursement` |
+| Idempotensi | header `Idempotency-Key` |
+| Autentikasi opsional | header `x-api-key` (`LMS_API_KEY`) |
+| ACK limit | `data.facilityId`, `data.lmsFacilityRef`, `data.idempotent` |
+| ACK pencairan | `data.drawdownId`, `data.firstDueDate`, `data.totalDue`, `data.scheduleUrl` |
+| Jadwal | `GET /api/v1/drawdowns/{id}/schedule` (JSON/CSV) |
+| Kegagalan | envelope `{ "error": { "code", "message", "details"? } }` |
+
+Contoh pencairan:
 
 ```http
-POST /v1/disbursements
-Authorization: Bearer <token>
-Idempotency-Key: dis-dis_4
+POST /api/v1/integrations/los/disbursement
+Idempotency-Key: dis-dis_c0cd7dc3
 Content-Type: application/json
 
-{ "txnRef": "DIS-2026-0192", "limitRef": "LMS-LIM-000342", "amount": 10000000000,
-  "valueDate": "2026-12-01", "beneficiary": { "name": "PT Agro Lestari Mandiri",
-  "account": "123-00-0456789-1", "bank": "Bank Nusa Cab. Surabaya" },
-  "method": "TRANSFER" }
+{ "txnRef": "DIS-2026-0193", "limitRef": "FAC-2026-0006", "amount": 5000000000,
+  "valueDate": "2026-11-30", "beneficiary": "Kementerian PUPR",
+  "account": "998-01-0004455-2", "bank": "Bank Nusa Cab. Bandung",
+  "method": "TRANSFER", "tenorMonths": 24 }
 ```
 
-Respons sukses: `202 { "transactionId": "LMS-TX-90551", "status": "ACCEPTED" }`. Respons konflik idempotensi: `409` dengan `transactionId` yang sudah ada — LOS harus memperlakukan ini sebagai sukses dan menyimpan referensi tersebut.
+Respons sukses `201`:
+
+```json
+{ "data": { "drawdownId": "DD-2026-0007", "firstDueDate": "2026-12-30",
+            "totalDue": 51250000000, "scheduleUrl": "/api/v1/drawdowns/DD-2026-0007/schedule" } }
+```
 
 ## 6. Data demo
 
 | Pesan | Jenis | Status | Catatan |
 |-------|-------|--------|---------|
-| ob_1 | LIMIT_BOOKING | ACKED | limit `lim_1`, `lmsRef` terisi |
+| ob_1 | LIMIT_BOOKING | ACKED | limit `lim_1`, referensi simulasi |
+| ob_2 | DISBURSEMENT | ACKED | DIS-2026-0188 |
+| ob_3 | DISBURSEMENT | FAILED | DIS-2026-0190 — bahan demo retry |
+| ob_4 | DISBURSEMENT | QUEUED | DIS-2026-0192 — bahan demo pengiriman |
 
-Dataset juga memuat sub-limit `lim_2` (BG Rp 20 M) di bawah fasilitas yang sama, sudah `ACTIVE` dengan `lmsRef` sendiri — contoh pembukuan transaksi kedua setelah plafon utama.
-| ob_2 | DISBURSEMENT | ACKED | DIS-2026-0188, utilised Rp 40 M |
-| ob_3 | DISBURSEMENT | FAILED (3/5) | DIS-2026-0190, timeout gateway — bahan demo retry |
-| ob_4 | DISBURSEMENT | QUEUED | DIS-2026-0192, siap dikirim — bahan demo ACK |
+Dataset memuat sub-limit `lim_2` (BG Rp 20 M) di bawah fasilitas yang sama, sudah `ACTIVE` dengan referensi sendiri.
+
+Alur LIVE terakhir (28 Nov 2026) membukukan limit `LA-2026-0004` → LMS `FAC-2026-0006`, lalu pencairan `DIS-2026-0193` → LMS `DD-2026-0007` dengan schedule 24 periode; `lmsTxnId` dan `lmsScheduleUrl` tersimpan dan tampil sebagai tautan **jadwal** di tabel pencairan.
 
 ## 7. Migrasi ke produksi
 
 1. Ganti `processOutbox` dengan worker yang membaca pesan `QUEUED`/`FAILED` dari tabel outbox; gunakan `SELECT … FOR UPDATE SKIP LOCKED`.
 2. Pertahankan pola kunci idempotensi; jangan membangkitkan kunci baru saat retry.
-3. Tambahkan kolom `nextAttemptAt` dan backoff; batasi percobaan (5) lalu tandai `FAILED` final dan kirim notifikasi OPS.
-4. Verifikasi acknowledgment lewat webhook atau polling status, bukan hanya respons sinkron.
-5. Rekonsiliasi harian: jumlah instruksi `ACKED` vs transaksi LMS vs mutasi utilisasi.
-6. Jangan menghitung bunga/angsuran di LOS; parameter fasilitas (tenor, rate, tipe) cukup dikirim sekali saat pembukuan limit.
+3. Tambahkan `nextAttemptAt` dan backoff; batasi percobaan lalu eskalasi ke OPS.
+4. Verifikasi acknowledgment lewat webhook/polling, bukan hanya respons sinkron.
+5. Rekonsiliasi harian: instruksi `ACKED` vs drawdown LMS vs mutasi utilisasi.
+6. Jangan menghitung bunga/angsuran di LOS; parameter fasilitas dikirim sekali saat pembukuan limit, schedule dan outstanding tetap milik LMS.

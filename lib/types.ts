@@ -318,6 +318,7 @@ export interface Disbursement {
   checkedBy?: string;
   approvedBy?: string;
   lmsTxnId?: string;
+  lmsScheduleUrl?: string;
   notes: string;
   createdAt: string;
   updatedAt: string;

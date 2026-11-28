@@ -64,7 +64,10 @@ export default async function DisbursementsPage({ searchParams }: { searchParams
                       <td className="td text-[11.5px]">{fmtDate(d.valueDate)}</td>
                       <td className="td"><StatusBadge value={d.status} /></td>
                       <td className="td text-[11px]">{maker?.name.split(" ")[0]}{checker ? ` / ${checker.name.split(" ")[0]}` : ""}</td>
-                      <td className="td font-mono text-[10px] text-slate-500">{d.lmsTxnId ?? "—"}</td>
+                      <td className="td font-mono text-[10px] text-slate-500">
+                        {d.lmsTxnId ?? "—"}
+                        {d.lmsScheduleUrl ? <a href={d.lmsScheduleUrl} target="_blank" rel="noreferrer" className="ml-1 text-navy-700 underline">jadwal</a> : null}
+                      </td>
                       <td className="td">
                         <div className="flex flex-wrap gap-1">
                           {isOps && d.status === "REQUESTED" ? (

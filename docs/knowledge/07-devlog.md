@@ -14,6 +14,7 @@ Catatan kronologis pembangunan NusaLOS, alasan keputusan, dan masalah yang ditem
 | 6. Presentasi | Dek 18 slide (termasuk profil SLIK dan fasilitas multi-transaksi) | `deliverables/NusaLOS-Presentation.pptx` |
 | 7. Knowledge base | Dokumen 01–10 dan graf pengetahuan | `docs/knowledge/` |
 | 8. Pengayaan SLIK | Profil debitur, master nasabah, fasilitas multi-transaksi, limit per transaksi | Model, seed, `/borrowers/[id]`, BRD/TRD/FSD v1.1 |
+| 9. LMS microservice | Engine schedule, API v1, UI terpisah, lifecycle, reporting, integrasi LIVE | `lms/`, docs LMS, 48 automated tests |
 
 ## Fase 1 — Fondasi
 
@@ -86,6 +87,17 @@ Permintaan lanjutan: menyelaraskan data pipeline dan nasabah dengan kebutuhan pe
 - **Limit multi-transaksi**: `bookLimit` membukukan per fasilitas; sub-limit menunggu plafon utama `ACTIVE`. Pencairan memilih transaksi dan menghitung sisa per `limitId`.
 - **Seed**: tujuh pengajuan kini memuat sub-limit BG/LC/KMK, profil SLIK lengkap untuk seluruh debitur, dan dua limit aktif (plafon utama + sub-limit BG).
 
+## Fase 9 — LMS Nusantara sebagai microservice
+
+Permintaan: LMS terpisah dengan UI sendiri, API untuk LOS, dan kalkulator lengkap untuk parameter pembiayaan, akad, schedule, day basis, grace, frekuensi pokok/bunga, rate + margin, serta lifecycle.
+
+- **Riset dan requirement**: konvensi pembiayaan korporasi Indonesia (ACT/360, grace, balloon, floating), lifecycle refloat/restrukturisasi/standstill/write-off, dan kontrak integrasi ditulis di `lms/docs/01`–`03` sebelum implementasi.
+- **Engine**: fungsi murni di `lms/src/engine/`; schedule selalu menutup pokok di periode terakhir, pembulatan rupiah penuh, dan tanggal bisnis Asia/Jakarta.
+- **Server**: Node `http` tanpa framework agar dependensi minimal; route HTML dan API v1 berbagi service layer. Store JSON atomik terpisah dari LOS.
+- **UI**: dashboard, fasilitas, tranche, schedule sticky, aksi lifecycle dalam `<details>`, report dan CSV; CSS/JS vanilla untuk filter, konfirmasi, format uang, dan print.
+- **Integrasi**: endpoint `limit-booking` dan `disbursement` idempoten dengan header `Idempotency-Key`. LOS `processOutbox` memanggil keduanya saat `LMS_API_URL` diset dan menyimpan `lmsRef`, `lmsTxnId`, `lmsScheduleUrl`.
+- **Verifikasi**: 36 engine test + 12 API test lulus; alur LIVE LOS → LMS diuji dari UI (limit `LA-2026-0004` → `FAC-2026-0006`; pencairan `DIS-2026-0193` → `DD-2026-0007`, schedule 24 periode).
+
 ## Masalah yang ditemukan dan perbaikan
 
 | # | Gejala | Akar masalah | Perbaikan |
@@ -101,6 +113,8 @@ Permintaan lanjutan: menyelaraskan data pipeline dan nasabah dengan kebutuhan pe
 | 9 | Chip gate pada slide alur bertumpuk | Lebar dan posisi chip tidak dihitung ulang | Sesuaikan `x`/`width` ke 0.75/3.6/6.85/9.7 |
 | 10 | Tombol "Simpan prospek" tidak berefek | Input nominal memakai `min=1` + `step=1000000` sehingga basis step 1 dan nilai bulat ditolak `stepMismatch` | Hapus `step` dari input nominal; validasi tetap lewat `min` dan server |
 | 11 | Prospek tidak bisa dikonversi karena profil belum lengkap, tetapi profil hanya bisa diubah setelah konversi | Gate SLIK ditambahkan tanpa jalur edit pra-konversi | Tambah `canEditBorrower`, aksi profil berbasis `borrowerId`, halaman `/borrowers/[id]`, dan tautan dari kartu pipeline |
+| 12 | Restrukturisasi LMS mengabaikan rate baru | Payload form mengirim `newRate` bertingkat, service membaca field datar | `applyRestructure` membaca `payload.newRate` sebelum fallback field lama |
+| 13 | Nomor pencairan duplikat `DIS-2026-0192` saat membuat pencairan baru | Seed menambah `dis_4` tanpa menaikkan `sequences.DIS` | `sequences.DIS` dinaikkan ke 192 di seed, data runtime dirapikan |
 
 ## Keputusan yang ditunda (utang teknis yang disadari)
 

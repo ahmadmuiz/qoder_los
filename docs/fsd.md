@@ -153,10 +153,10 @@ Tab:
 
 ## 4.11 Interface LMS (`/interfaces`)
 
-- Statistik antrian, acknowledged, gagal.
+- Statistik antrian, acknowledged, gagal, dan mode gateway (LIVE bila `LMS_API_URL` diset, SIM bila tidak).
 - Daftar pesan: jenis, status, idempotency key, pengajuan, waktu, percobaan, ringkasan nominal, pesan galat; payload dapat dibuka.
-- Aksi OPS/ADMIN: "Kirim ke LMS" untuk QUEUED (simulasi ACK) dan "Retry" untuk FAILED.
-- Panel kontrak integrasi dan contoh payload; prinsip idempotensi dan transactional outbox.
+- Aksi OPS/ADMIN: "Kirim ke LMS" untuk QUEUED (mengirim ke API LMS saat LIVE, acknowledgment lokal saat SIM) dan "Retry" untuk FAILED.
+- Panel kontrak integrasi dan contoh payload; prinsip idempotensi dan transactional outbox. Pada mode LIVE, `lmsRef`, `lmsTxnId`, dan `lmsScheduleUrl` disimpan dari respons LMS.
 
 ## 4.12 Notifikasi (`/notifications`)
 

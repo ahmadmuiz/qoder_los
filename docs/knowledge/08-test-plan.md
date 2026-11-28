@@ -66,6 +66,7 @@ Legenda: **√** dijalankan di browser dan sesuai; **○** ditelaah di kode, bel
 | TC-32 | Atribut limit per transaksi | Plafon, utilized, sisa, outstanding, tanggal, akad tampil per transaksi | √ | `lim_1` dan `lim_2` pada LA-2026-0003 |
 | TC-33 | Pencairan per transaksi | Pilihan limit menampilkan sisa transaksi; nominal berlebih ditolak | √ | RM memilih transaksi; OPS memverifikasi |
 | TC-34 | Outstanding pasca-ACK | Outstanding/utilized bertambah; first drawdown terisi | ○ | Perlu ACK baru; data seed menunjukkan `lim_1` outstanding Rp 40 M |
+| TC-35 | Gateway LMS LIVE | Dengan `LMS_API_URL`, limit booking dan pencairan membentuk fasilitas/drawdown LMS; `lmsRef`, `lmsTxnId`, `lmsScheduleUrl` tersimpan | √ | 28 Nov 2026: `FAC-2026-0006` dan `DD-2026-0007` |
 
 Yang belum dijalankan manual (○) tidak boleh dilaporkan sebagai lulus sampai dieksekusi pada rilis berikutnya.
 

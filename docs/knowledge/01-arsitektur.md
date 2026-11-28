@@ -4,6 +4,8 @@
 
 Aplikasi adalah monolit Next.js 15 (App Router, React 19, TypeScript strict). Semua halaman berada di balik autentikasi cookie, kecuali `/login`. Tidak ada API route publik; interaksi tulis memakai Server Actions yang dipanggil langsung dari `<form action={...}>`.
 
+LMS adalah **microservice terpisah** di `lms/`: Node HTTP server tanpa framework, UI server-rendered, store JSON sendiri, dan REST API v1 pada port 4311. LOS tidak mengimpor kode LMS; komunikasi hanya melalui HTTP dari `processOutbox` saat `LMS_API_URL` diset.
+
 ```
 Request
   → middleware.ts            cek cookie los_uid, redirect /login?next=
@@ -90,5 +92,5 @@ export async function someAction(formData: FormData) {
 
 - Sesi tidak ditandatangani dan tidak memiliki kata sandi (demo).
 - Lampiran dokumen hanya metadata + nama berkas, bukan penyimpanan objek.
-- ACK LMS disimulasikan; tidak ada panggilan jaringan keluar.
+- ACK LMS disimulasikan bila `LMS_API_URL` kosong; saat diset, LOS memanggil API LMS nyata (HTTP, idempotent, timeout 15 detik).
 - Tidak ada pagination; dataset demo kecil.

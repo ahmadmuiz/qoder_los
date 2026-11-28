@@ -200,10 +200,10 @@ Setiap perpindahan status menghasilkan entri audit dan notifikasi kepada pihak y
 | Kode | Kebutuhan | Prioritas |
 |------|-----------|-----------|
 | BR-INT-01 | Seluruh pesan keluar menggunakan transactional outbox dengan idempotency key deterministik | Wajib |
-| BR-INT-02 | Antrian menampilkan status QUEUED, SENT, ACKED, FAILED, jumlah percobaan, dan pesan galat | Wajib |
+| BR-INT-02 | Antrian menampilkan status QUEUED, ACKED, FAILED, jumlah percobaan, dan pesan galat | Wajib |
 | BR-INT-03 | Pesan gagal dapat di-retry; percobaan maksimum lima kali | Wajib |
 | BR-INT-04 | Kontrak API dan contoh payload terdokumentasi di aplikasi | Wajib |
-| BR-INT-05 | Kalkulasi angsuran diserahkan ke LMS (field schedule pada payload) | Wajib |
+| BR-INT-05 | Kalkulasi angsuran diserahkan ke LMS; LOS mengirim parameter fasilitas dan drawdown, LMS membentuk schedule | Wajib |
 
 ## 7.10 Modul Notifikasi, Tugas, Laporan, dan Audit (BR-SUP)
 
